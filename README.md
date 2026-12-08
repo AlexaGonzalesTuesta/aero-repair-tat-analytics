@@ -8,7 +8,7 @@ An end-to-end IT business analysis and digital transformation project for an aer
 
 ### [Open the live dashboard](https://alexagonzalestuesta.github.io/aero-repair-tat-analytics/)
 
-Loads in about a second, no sign-up. Filter by site, part family and priority, see which open orders are at risk, and test improvement scenarios with sliders. Synthetic data only.
+Loads in about a second, no sign-up. Filter by site, part family and priority, set your own on-time target, contracted turnaround and late penalty per day for each part family, see which open orders are at risk, and test improvement scenarios with sliders. Synthetic data only.
 
 ## Business problem
 Aerospace repair stations commit to a contracted turnaround time for every unit they repair. Late units can leave aircraft on the ground, trigger contract penalties, and damage customer relationships. Leaders need to know **where repair time goes, which open orders will be late, and which improvements are worth funding**.
