@@ -88,6 +88,20 @@ table.data tbody tr:hover td { background:#f3f6f9; }
 .results { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
 
 .empty { border:1px dashed #b9c0c8; background:#fbfbfc; padding:32px 18px; text-align:center; color:var(--muted); }
+.terms { background:var(--panel); border:1px solid var(--line); padding:10px 14px; margin-bottom:14px; }
+.terms-row { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; }
+.terms .flabel { font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+.terms label.inline { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:500; }
+.num-in { font:inherit; font-family:'IBM Plex Mono',Consolas,monospace; font-size:13.5px; width:84px; padding:3px 6px;
+  border:1px solid #b9c0c8; border-radius:2px; background:#fff; color:var(--ink); text-align:right; }
+.num-in:hover { border-color:var(--navy); }
+.num-in.invalid { border-color:var(--red); background:#fcf1f0; }
+.terms .hint { font-size:12.5px; color:var(--muted); }
+.terms .err { font-size:12.5px; color:var(--red); }
+.badge { display:inline-block; font-size:11.5px; font-weight:600; padding:1px 7px; border:1px solid #9fb6cf;
+  background:var(--navy-soft); color:var(--navy); border-radius:2px; }
+.terms table.data { margin-top:10px; max-width:720px; }
+.terms table.data td { padding:4px 8px; }
 .notice { border:1px solid #e8c9a6; background:#fdf6ec; color:#7a3e06; padding:8px 12px; font-size:13.5px; margin-bottom:12px; }
 footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); }
 [hidden] { display:none !important; }
@@ -125,7 +139,7 @@ footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); fo
   </header>
 
   <p class="lead">Find <b>where repair time goes</b>, which open orders will miss their contract date, and
-    <b>which fix is worth funding</b>. Filter by site, part family or priority and every number updates.</p>
+    <b>which fix is worth funding</b>. Filter by site, part family or priority, or set your own contract target and late penalties, and every number updates.</p>
 
   <section class="filters" aria-label="Filters">
     <div class="fgroup"><div class="flabel">Site</div><div class="chips" id="f-site"></div></div>
@@ -136,12 +150,30 @@ footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); fo
     <div class="fgroup"><div class="flabel">&nbsp;</div><button class="btn" id="reset">Reset filters</button></div>
   </section>
 
+  <section class="terms" aria-label="Contract terms">
+    <div class="terms-row">
+      <span class="flabel">Contract terms</span>
+      <label class="inline" for="in-target">On-time target <input class="num-in" type="number" id="in-target" min="1" max="100" step="1" inputmode="decimal"> %</label>
+      <button class="btn" id="terms-toggle" aria-expanded="false" aria-controls="terms-table">Edit turnaround and penalty by part family</button>
+      <button class="btn" id="terms-reset">Reset to contract defaults</button>
+      <span class="badge" id="terms-badge" hidden>Custom terms in use</span>
+      <span class="hint">Set your own target, contracted days and late penalty per day. Every number below recalculates.</span>
+    </div>
+    <div id="terms-table" class="tablewrap" hidden>
+      <table class="data">
+        <thead><tr><th>Part family</th><th class="num">Contracted turnaround (days)</th><th class="num">Late penalty ($ per day)</th><th class="num">Closed orders</th></tr></thead>
+        <tbody id="terms-body"></tbody>
+      </table>
+    </div>
+    <div class="err" id="terms-err" role="alert" hidden></div>
+  </section>
+
   <div id="plotly-notice" class="notice" hidden>Charts could not load, so they are hidden. Every number and table below still works.</div>
 
   <section class="kpis" aria-label="Key results">
     <div class="kpi"><div class="k">On-time delivery</div><div class="v" id="k-on"></div><div class="d" id="k-on-d"></div></div>
     <div class="kpi"><div class="k">Average turnaround (days)</div><div class="v" id="k-tat"></div><div class="d neutral" id="k-tat-d"></div></div>
-    <div class="kpi"><div class="k">Late-delivery penalties</div><div class="v" id="k-pen"></div><div class="d neutral">contract penalties paid on late orders</div></div>
+    <div class="kpi"><div class="k">Late-delivery penalties</div><div class="v" id="k-pen"></div><div class="d neutral" id="k-pen-d">contract penalties on late orders</div></div>
     <div class="kpi"><div class="k">Open orders already past contract</div><div class="v" id="k-opc"></div><div class="d neutral" id="k-opc-d"></div></div>
   </section>
   <div class="scope" id="scope"></div>
@@ -156,7 +188,7 @@ footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); fo
   <div id="empty" class="empty" hidden>No closed orders match these filters. Widen the filters or press Reset filters.</div>
 
   <section role="tabpanel" id="p-perf" aria-labelledby="t-perf">
-    <p class="caption">Is the station keeping its promises? Months below the dashed line missed the 85% on-time target.</p>
+    <p class="caption">Is the station keeping its promises? Months below the dashed line missed the <span class="tgt-text">85%</span> on-time target.</p>
     <div class="grid2">
       <div class="card"><h3>On-time delivery by ship month</h3><div class="chart" id="c-trend"></div></div>
       <div class="card"><h3>On-time delivery by site</h3><div class="chart" id="c-site"></div></div>
@@ -179,7 +211,7 @@ footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); fo
   <section role="tabpanel" id="p-risk" aria-labelledby="t-risk" hidden>
     <p class="caption">Which orders need attention today? A model trained on past orders scores each open order from 0 to 1
       for its chance of shipping late, using only what is known when the part arrives. A negative
-      <span class="mono">days_to_contract_due</span> means the order is already past its deadline.</p>
+      <b>days to due date</b> means the order is already past its contracted deadline.</p>
     <div class="row">
       <strong id="risk-count"></strong>
       <div class="chips" id="risk-bands" role="radiogroup" aria-label="Risk band"></div>
@@ -223,6 +255,29 @@ const RISK = /*__RISK__*/null;
 const N = D.id.length;
 const NAVY = "#1f4e79", AMBER = "#b45309", MUTED = "#5c6470", GRID = "#eceef1";
 const HAS_PLOTLY = typeof window.Plotly !== "undefined";
+
+// ---------------------------------------------------------------- contract terms (editable)
+// Defaults come from the data; a user can change the target, contracted days and penalty per day.
+const DEFAULT_TERMS = {target: CFG.target, fam: {}};
+for (let i = 0; i < N; i++) if (!DEFAULT_TERMS.fam[D.fam[i]]) DEFAULT_TERMS.fam[D.fam[i]] = {ctat: D.ctat[i], ppd: D.ppd[i]};
+let TERMS = JSON.parse(JSON.stringify(DEFAULT_TERMS));
+function applyTerms() {               // recompute every order's contract result under the current terms
+  for (let i = 0; i < N; i++) {
+    const t = TERMS.fam[D.fam[i]];
+    D.ctat[i] = t.ctat; D.ppd[i] = t.ppd;
+    if (D.closed[i]) {
+      const late = D.tat[i] > t.ctat;
+      D.on[i] = late ? 0 : 1; D.late[i] = late ? 1 : 0;
+      D.pen[i] = Math.max(0, D.tat[i] - t.ctat) * t.ppd;
+    } else {
+      D.opc[i] = D.age[i] > t.ctat ? 1 : 0;
+    }
+  }
+}
+function termsCustom() {
+  if (Math.abs(TERMS.target - DEFAULT_TERMS.target) > 1e-9) return true;
+  return Object.keys(TERMS.fam).some(k => TERMS.fam[k].ctat !== DEFAULT_TERMS.fam[k].ctat || TERMS.fam[k].ppd !== DEFAULT_TERMS.fam[k].ppd);
+}
 if (!HAS_PLOTLY) document.getElementById("plotly-notice").hidden = false;
 
 // ---------------------------------------------------------------- helpers
@@ -336,13 +391,15 @@ function render() {
   $("scope").textContent = `${h.closed.toLocaleString()} closed and ${h.open.toLocaleString()} open repair orders in view.`;
   if (empty) { ["k-on","k-tat","k-pen","k-opc"].forEach(id => $(id).textContent = "–");
                ["k-on-d","k-tat-d","k-opc-d"].forEach(id => $(id).textContent = ""); return; }
-  const gap = h.on - CFG.target;
+  document.querySelectorAll(".tgt-text").forEach(el => el.textContent = pct(TERMS.target, 0));
+  const gap = h.on - TERMS.target;
   $("k-on").textContent = pct(h.on);
-  $("k-on-d").textContent = `${gap >= 0 ? "+" : ""}${(100 * gap).toFixed(1)} pts vs ${pct(CFG.target, 0)} target`;
+  $("k-on-d").textContent = `${gap >= 0 ? "+" : ""}${(100 * gap).toFixed(1)} pts vs ${pct(TERMS.target, 0)} target`;
   $("k-on-d").className = "d " + (gap >= 0 ? "good" : "bad");
   $("k-tat").textContent = fmt1(h.tat);
   $("k-tat-d").textContent = "from part received to shipped";
   $("k-pen").textContent = money(h.pen);
+  $("k-pen-d").textContent = termsCustom() ? "late penalties at your custom rates" : "contract penalties on late orders";
   $("k-opc").textContent = h.opc;
   $("k-opc-d").textContent = `of ${h.open} open orders`;
   renderActive();
@@ -356,13 +413,14 @@ function renderPerf() {
     mode: "lines+markers", line: {color: NAVY, width: 2}, marker: {size: 6},
     hovertemplate: "%{x}<br>On-time %{y:.1%}<br>%{customdata} orders<extra></extra>"}],
     {yaxis: {tickformat: ".0%", range: [0, 1], gridcolor: GRID},
-     shapes: [{type: "line", xref: "paper", x0: 0, x1: 1, y0: CFG.target, y1: CFG.target, line: {dash: "dash", color: MUTED, width: 1}}],
-     annotations: [{xref: "paper", x: 1, y: CFG.target, text: "Target 85%", showarrow: false, xanchor: "right", yanchor: "bottom", font: {size: 11, color: MUTED}}]});
+     shapes: [{type: "line", xref: "paper", x0: 0, x1: 1, y0: TERMS.target, y1: TERMS.target, line: {dash: "dash", color: MUTED, width: 1}}],
+     annotations: [{xref: "paper", x: 1, y: TERMS.target, text: "Target " + pct(TERMS.target, 0), showarrow: false, xanchor: "right", yanchor: "bottom", font: {size: 11, color: MUTED}}]});
   const s = byDim(c, "site").reverse();
   plot("c-site", [{x: s.map(r => r.on), y: s.map(r => r.name), type: "bar", orientation: "h", marker: {color: NAVY},
     text: s.map(r => pct(r.on, 0)), textposition: "auto", customdata: s.map(r => r.orders),
     hovertemplate: "%{y}<br>On-time %{x:.1%}<br>%{customdata} orders<extra></extra>"}],
-    {xaxis: {tickformat: ".0%", range: [0, 1], gridcolor: GRID}});
+    {xaxis: {tickformat: ".0%", range: [0, 1], gridcolor: GRID},
+     shapes: [{type: "line", yref: "paper", y0: 0, y1: 1, x0: TERMS.target, x1: TERMS.target, line: {dash: "dash", color: MUTED, width: 1}}]});
   table($("tb-fam"), [{key: "name", label: "Part family"}, {key: "orders", label: "Closed orders", num: 1},
     {key: "tat", label: "Avg TAT (days)", num: 1, fmt: fmt1}, {key: "on", label: "On-time", num: 1, fmt: v => pct(v)},
     {key: "pen", label: "Penalties", num: 1, fmt: money}], byDim(c, "fam"));
@@ -378,7 +436,7 @@ function renderBn() {
     customdata: rev.map(r => [r.p90, r.avg / total]),
     hovertemplate: "%{y}<br>Average %{x:.1f} days<br>90th percentile %{customdata[0]:.1f} days<br>%{customdata[1]:.0%} of turnaround<extra></extra>"}], {});
   const late = current.filter(i => D.closed[i] && D.late[i] === 1);
-  const p = [...groupBy(late, i => D.reason[i])].map(([k, ix]) => ({k, n: ix.length, pen: sum(ix.map(i => D.pen[i]))}))
+  const p = [...groupBy(late, i => D.reason[i] || "No delay reason logged")].map(([k, ix]) => ({k, n: ix.length, pen: sum(ix.map(i => D.pen[i]))}))
     .sort((a, b) => b.n - a.n);
   let cum = 0; const tot = sum(p.map(r => r.n)); p.forEach(r => { cum += r.n; r.cum = cum / tot; });
   plot("c-pareto", [{x: p.map(r => r.k), y: p.map(r => r.n), type: "bar", marker: {color: p.map((r, i) => i === 0 ? AMBER : NAVY)},
@@ -402,7 +460,12 @@ $("risk-bands").innerHTML = ["High", "Medium", "Low", "All"].map(b =>
 document.querySelectorAll("#risk-bands input").forEach(r => r.addEventListener("change", e => { state.band = e.target.value; renderRisk(); }));
 function riskRows() {
   const ids = new Set(current.map(i => D.id[i]));
-  return RISK.data.filter(r => ids.has(r[RI.order_id]));
+  return RISK.data.filter(r => ids.has(r[RI.order_id])).map(r => {
+    const out = [...r], ct = TERMS.fam[r[RI.part_family]].ctat;
+    out[RI.contract_tat_days] = ct;
+    out[RI.days_to_contract_due] = Math.round((ct - r[RI.age_days]) * 10) / 10;
+    return out;
+  });
 }
 function renderRisk() {
   const all = riskRows();
@@ -413,7 +476,7 @@ function renderRisk() {
   table($("tb-risk"), [{key: "order_id", label: "Order", fmt: v => `<span class="mono">${esc(v)}</span>`},
     {key: "part_family", label: "Part family"}, {key: "site", label: "Site"}, {key: "priority", label: "Priority"},
     {key: "current_stage", label: "Current stage"}, {key: "age_days", label: "Age (days)", num: 1, fmt: fmt1},
-    {key: "days_to_contract_due", label: "days_to_contract_due", num: 1, fmt: v => `<span class="${v < 0 ? "neg" : ""}">${fmt1(v)}</span>`},
+    {key: "days_to_contract_due", label: "Days to due date", num: 1, fmt: v => `<span class="${v < 0 ? "neg" : ""}">${fmt1(v)}</span>`},
     {key: "late_risk", label: "Late risk", num: 1, fmt: v => Number(v).toFixed(2)},
     {key: "risk_band", label: "Band", fmt: v => `<span class="band ${esc(v)}">${esc(v)}</span>`}], objs);
 }
@@ -433,13 +496,55 @@ function renderWhat() {
   const dOn = r.newOn - r.baseOn, dTat = Math.round(r.newTat * 10) / 10 - Math.round(r.baseTat * 10) / 10;
   $("w-on").textContent = pct(r.newOn);
   $("w-on-d").textContent = `${dOn >= 0 ? "+" : ""}${(100 * dOn).toFixed(1)} pts from ${pct(r.baseOn)}`;
-  $("w-on-d").className = "d " + (dOn > 0 ? "good" : "neutral");
+  const short = TERMS.target - r.newOn;
+  $("w-on-d").textContent += short > 0 ? `; still ${(100 * short).toFixed(1)} pts short of ${pct(TERMS.target, 0)} target`
+                                       : `; meets the ${pct(TERMS.target, 0)} target`;
+  $("w-on-d").className = "d " + (short <= 0 ? "good" : dOn > 0 ? "neutral" : "bad");
   $("w-tat").textContent = fmt1(r.newTat);
   $("w-tat-d").textContent = `${dTat <= 0 ? "" : "+"}${dTat.toFixed(1)} days from ${fmt1(r.baseTat)}`;
   $("w-tat-d").className = "d " + (dTat < 0 ? "good" : "neutral");
   $("w-sav").textContent = money(r.saved);
   $("w-sav-d").textContent = "less penalty cost on these orders";
 }
+
+// ---------------------------------------------------------------- contract terms UI
+function fillTermsUI() {
+  $("in-target").value = Math.round(TERMS.target * 1000) / 10;
+  const counts = {}; for (let i = 0; i < N; i++) if (D.closed[i]) counts[D.fam[i]] = (counts[D.fam[i]] || 0) + 1;
+  $("terms-body").innerHTML = Object.keys(TERMS.fam).sort().map(k =>
+    `<tr><td>${esc(k)}</td>
+      <td class="num"><input class="num-in" type="number" min="1" max="365" step="1" data-fam="${esc(k)}" data-f="ctat" value="${TERMS.fam[k].ctat}" aria-label="${esc(k)} contracted turnaround days"></td>
+      <td class="num"><input class="num-in" type="number" min="0" max="100000" step="10" data-fam="${esc(k)}" data-f="ppd" value="${TERMS.fam[k].ppd}" aria-label="${esc(k)} late penalty dollars per day"></td>
+      <td class="num">${(counts[k] || 0).toLocaleString()}</td></tr>`).join("");
+  $("terms-body").querySelectorAll("input").forEach(inp => inp.addEventListener("input", onTermInput));
+  syncTermsBadge();
+}
+function syncTermsBadge() { $("terms-badge").hidden = !termsCustom(); }
+function showErr(msg) { $("terms-err").textContent = msg; $("terms-err").hidden = !msg; }
+function onTermInput(e) {
+  const inp = e.target, v = Number(inp.value), f = inp.dataset.f;
+  const ok = inp.value !== "" && Number.isFinite(v) && (f === "ctat" ? v >= 1 && v <= 365 && Number.isInteger(v) : v >= 0 && v <= 100000);
+  inp.classList.toggle("invalid", !ok);
+  if (!ok) { showErr(f === "ctat" ? "Contracted turnaround must be a whole number of days from 1 to 365." : "Penalty must be between $0 and $100,000 per day."); return; }
+  showErr(document.querySelector(".terms .num-in.invalid") ? $("terms-err").textContent : "");
+  TERMS.fam[inp.dataset.fam][f] = v; applyTerms(); syncTermsBadge(); render();
+}
+$("in-target").addEventListener("input", e => {
+  const v = Number(e.target.value), ok = e.target.value !== "" && v >= 1 && v <= 100;
+  e.target.classList.toggle("invalid", !ok);
+  if (!ok) { showErr("On-time target must be between 1% and 100%."); return; }
+  showErr(""); TERMS.target = v / 100; syncTermsBadge(); render();
+});
+$("terms-toggle").addEventListener("click", () => {
+  const open = $("terms-table").hidden; $("terms-table").hidden = !open;
+  $("terms-toggle").setAttribute("aria-expanded", open);
+  $("terms-toggle").textContent = open ? "Hide part family terms" : "Edit turnaround and penalty by part family";
+});
+$("terms-reset").addEventListener("click", () => {
+  TERMS = JSON.parse(JSON.stringify(DEFAULT_TERMS)); applyTerms(); showErr("");
+  document.querySelectorAll(".terms .num-in").forEach(i => i.classList.remove("invalid"));
+  fillTermsUI(); render();
+});
 
 // ---------------------------------------------------------------- tabs
 const TABS = [["t-perf", "p-perf", renderPerf], ["t-bn", "p-bn", renderBn], ["t-risk", "p-risk", renderRisk], ["t-what", "p-what", renderWhat]];
@@ -459,6 +564,7 @@ TABS.forEach(([t], i) => {
     if (e.key === "ArrowLeft") select((i + TABS.length - 1) % TABS.length, true);
   });
 });
+applyTerms(); fillTermsUI();
 render();
 </script>
 </body>

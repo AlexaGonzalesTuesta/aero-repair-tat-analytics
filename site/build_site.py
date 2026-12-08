@@ -61,6 +61,7 @@ def records(f, ev):
         "late": num(f.is_late, 0),
         "reason": [None if pd.isna(v) else v for v in f.primary_delay_reason],
         "opc": f.open_past_contract.astype(int).tolist(),
+        "age": num(f.age_days, 3),   # days since received (open orders), used when contract terms are edited
         "ev": [1 if o in has_events else 0 for o in f.order_id],
         "stg": [[round(float(x), 6) for x in stage_days.loc[o]] if o in stage_days.index else [0] * len(C.STAGES)
                 for o in f.order_id],
